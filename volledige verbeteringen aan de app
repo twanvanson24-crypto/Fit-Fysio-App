@@ -1,0 +1,759 @@
+import 'package:flutter/material.dart';
+import 'package:fl_chart/fl_chart.dart';
+import 'dart:async';
+
+void main() => runApp(const FITFysioApp());
+
+// --- 1. THEMA, KLEUREN & CONSTANTEN ---
+class AppColors {
+  static const petrol = Color(0xFF00A0B0);
+  static const petrolDark = Color(0xFF007A85);
+  static const success = Color(0xFF4CAF50);
+  static const warning = Colors.orange;
+  static const background = Color(0xFFF8F9FA);
+  static const cardBg = Colors.white;
+  static const textPrimary = Color(0xFF333333);
+  static const textSecondary = Color(0xFF757575);
+}
+
+class FITFysioApp extends StatelessWidget {
+  const FITFysioApp({Key? key}) : super(key: key);
+
+  @override
+  Widget build(BuildContext context) {
+    return MaterialApp(
+      title: 'FIT fysio',
+      debugShowCheckedModeBanner: false,
+      theme: ThemeData(
+        primaryColor: AppColors.petrol,
+        scaffoldBackgroundColor: AppColors.background,
+        appBarTheme: const AppBarTheme(
+          backgroundColor: AppColors.background,
+          foregroundColor: AppColors.petrol,
+          elevation: 0,
+          centerTitle: true,
+        ),
+        useMaterial3: true,
+      ),
+      home: const LoginScreen(), 
+    );
+  }
+}
+
+// --- MODELLEN ---
+class Activity {
+  final String name;
+  final double progress;
+  final Color color;
+  Activity({required this.name, required this.progress, required this.color});
+}
+
+class Exercise {
+  final String name;
+  final int sets;
+  final int reps;
+  final int secs;
+  Exercise({required this.name, required this.sets, this.reps = 0, this.secs = 0});
+}
+
+// --- HERBRUIKBARE WIDGETS ---
+class ProfessionalCard extends StatelessWidget {
+  final Widget child;
+  final EdgeInsetsGeometry padding;
+
+  const ProfessionalCard({Key? key, required this.child, this.padding = const EdgeInsets.all(16.0)}) : super(key: key);
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: padding,
+      decoration: BoxDecoration(
+        color: AppColors.cardBg,
+        borderRadius: BorderRadius.circular(16),
+        boxShadow: [
+          BoxShadow(color: Colors.black.withOpacity(0.04), blurRadius: 10, offset: const Offset(0, 4)),
+        ],
+      ),
+      child: child,
+    );
+  }
+}
+
+// --- 2. LOGIN SCHERM (AVG & Privacy) ---
+class LoginScreen extends StatelessWidget {
+  const LoginScreen({Key? key}) : super(key: key);
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: AppColors.cardBg,
+      body: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.all(24.0),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const Icon(Icons.health_and_safety, size: 80, color: AppColors.petrol),
+              const SizedBox(height: 16),
+              const Text("FIT fysio", textAlign: TextAlign.center, style: TextStyle(fontSize: 32, fontWeight: FontWeight.bold, color: AppColors.petrol)),
+              const Text("Jouw eHealth Portaal", textAlign: TextAlign.center, style: TextStyle(fontSize: 16, color: AppColors.textSecondary)),
+              const SizedBox(height: 48),
+              TextField(
+                decoration: InputDecoration(
+                  labelText: 'E-mailadres', prefixIcon: const Icon(Icons.email_outlined),
+                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                ),
+              ),
+              const SizedBox(height: 16),
+              TextField(
+                obscureText: true,
+                decoration: InputDecoration(
+                  labelText: 'Wachtwoord', prefixIcon: const Icon(Icons.lock_outline),
+                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                ),
+              ),
+              const SizedBox(height: 24),
+              ElevatedButton(
+                onPressed: () => Navigator.pushReplacement(context, MaterialPageRoute(builder: (_) => const OnboardingScreen())),
+                style: ElevatedButton.styleFrom(backgroundColor: AppColors.petrol, foregroundColor: Colors.white, padding: const EdgeInsets.symmetric(vertical: 16), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))),
+                child: const Text("Veilig Inloggen", style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+              ),
+              const SizedBox(height: 16),
+              TextButton(
+                onPressed: () {},
+                child: const Text("Inloggen met Face ID / Vingerafdruk", style: TextStyle(color: AppColors.petrol)),
+              )
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+// --- 3. ONBOARDING & BASELINE SCHERM ---
+class OnboardingScreen extends StatefulWidget {
+  const OnboardingScreen({Key? key}) : super(key: key);
+
+  @override
+  State<OnboardingScreen> createState() => _OnboardingScreenState();
+}
+
+class _OnboardingScreenState extends State<OnboardingScreen> {
+  double _activityLevel = 2;
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text('Intake & Baseline')),
+      body: Padding(
+        padding: const EdgeInsets.all(24.0),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text("Welkom bij FIT fysio!", style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold)),
+            const SizedBox(height: 8),
+            const Text("Om je programma af te stemmen, stellen we één korte vraag.", style: TextStyle(fontSize: 16, color: AppColors.textSecondary)),
+            const SizedBox(height: 40),
+            ProfessionalCard(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text("Hoeveel dagen per week beweeg je momenteel 30 minuten of meer?", style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+                  const SizedBox(height: 24),
+                  Row(
+                    children: [
+                      const Text("0"),
+                      Expanded(
+                        child: Slider(
+                          value: _activityLevel, min: 0, max: 7, divisions: 7,
+                          activeColor: AppColors.petrol,
+                          label: _activityLevel.round().toString(),
+                          onChanged: (val) => setState(() => _activityLevel = val),
+                        ),
+                      ),
+                      const Text("7"),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+            const Spacer(),
+            SizedBox(
+              width: double.infinity,
+              child: ElevatedButton(
+                onPressed: () => Navigator.pushReplacement(context, MaterialPageRoute(builder: (_) => const MainScreen())),
+                style: ElevatedButton.styleFrom(backgroundColor: AppColors.petrol, foregroundColor: Colors.white, padding: const EdgeInsets.symmetric(vertical: 16), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))),
+                child: const Text("Afronden & Starten", style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+              ),
+            )
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+// --- 4. HOOFDMENU NAVIGATIE ---
+class MainScreen extends StatefulWidget {
+  const MainScreen({Key? key}) : super(key: key);
+
+  @override
+  State<MainScreen> createState() => _MainScreenState();
+}
+
+class _MainScreenState extends State<MainScreen> {
+  int _selectedIndex = 0;
+
+  static const List<Widget> _pages = [
+    HomeScreen(),
+    ExercisesScreen(),
+    LogboekScreen(),
+    InfoScreen(),
+    ProfileScreen(),
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      body: _pages[_selectedIndex],
+      bottomNavigationBar: BottomNavigationBar(
+        type: BottomNavigationBarType.fixed,
+        items: const [
+          BottomNavigationBarItem(icon: Icon(Icons.home), label: 'Home'),
+          BottomNavigationBarItem(icon: Icon(Icons.play_circle_outline), label: 'Oefeningen'),
+          BottomNavigationBarItem(icon: Icon(Icons.monitor_heart), label: 'Logboek'),
+          BottomNavigationBarItem(icon: Icon(Icons.map_outlined), label: 'Info'),
+          BottomNavigationBarItem(icon: Icon(Icons.person_outline), label: 'Profiel'),
+        ],
+        currentIndex: _selectedIndex,
+        selectedItemColor: AppColors.petrol,
+        unselectedItemColor: Colors.grey,
+        onTap: (index) => setState(() => _selectedIndex = index),
+      ),
+    );
+  }
+}
+
+// --- 5. HOME SCREEN (Met Typografische Mijlpalen) ---
+class HomeScreen extends StatelessWidget {
+  const HomeScreen({Key? key}) : super(key: key);
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Overzicht', style: TextStyle(fontWeight: FontWeight.bold)),
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.notifications_active_outlined),
+            onPressed: () => ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Herinnering: Let op je zithouding!'))),
+          )
+        ],
+      ),
+      body: SingleChildScrollView(
+        padding: const EdgeInsets.all(16.0),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text("Goeiemorgen, Mark", style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold)),
+            const SizedBox(height: 16),
+            _buildRecoveryStatus(),
+            const SizedBox(height: 16),
+            _buildCoachingFeedback(),
+            const SizedBox(height: 24),
+            
+            // VERBETERD: Volwassen, typografische mijlpalen i.p.v. icoontjes
+            const Text("Behaalde Mijlpalen", style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+            const SizedBox(height: 8),
+            _buildMilestonesRow(),
+            const SizedBox(height: 24),
+
+            const Text("Activiteit", style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+            const SizedBox(height: 8),
+            _buildActivityRings(),
+            const SizedBox(height: 24),
+
+            const Text("Weektrend Stappen", style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+            const SizedBox(height: 8),
+            _buildStepsChart(),
+            const SizedBox(height: 24),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildRecoveryStatus() {
+    return Container(
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        gradient: const LinearGradient(colors: [Color(0xFF00A0B0), Color(0xFF007A85)], begin: Alignment.topLeft, end: Alignment.bottomRight),
+        borderRadius: BorderRadius.circular(20),
+        boxShadow: const [BoxShadow(color: Colors.black12, blurRadius: 10, offset: Offset(0, 5))],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text("Jouw voortgang", style: TextStyle(color: Colors.white70, fontSize: 14)),
+          const SizedBox(height: 8),
+          const Text("Nog 2 oefeningen voor vandaag", style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold)),
+          const SizedBox(height: 15),
+          LinearProgressIndicator(value: 0.6, backgroundColor: Colors.white24, color: Colors.white, borderRadius: BorderRadius.circular(10)),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildCoachingFeedback() {
+    return ProfessionalCard(
+      child: Row(
+        children: [
+          Container(padding: const EdgeInsets.all(10), decoration: BoxDecoration(color: AppColors.warning.withOpacity(0.1), shape: BoxShape.circle), child: const Icon(Icons.message, color: AppColors.warning)),
+          const SizedBox(width: 16),
+          const Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text("Bericht van Fysio Sarah", style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
+                SizedBox(height: 4),
+                Text("Goed bezig gisteren! Probeer vandaag de squats iets dieper uit te voeren.", style: TextStyle(fontSize: 13, color: AppColors.textSecondary)),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  // --- HET NIEUWE MIJLPALEN BLOK ---
+  Widget _buildMilestonesRow() {
+    return Row(
+      children: [
+        Expanded(child: _buildMilestoneCard("ACTIEVE DAGEN", "3", "Op rij", AppColors.warning)),
+        const SizedBox(width: 12),
+        Expanded(child: _buildMilestoneCard("STAPPENDOEL", "10k", "Behaald", AppColors.success)),
+        const SizedBox(width: 12),
+        Expanded(child: _buildMilestoneCard("OEFENINGEN", "100%", "Weekdoel", AppColors.petrol)),
+      ],
+    );
+  }
+
+  Widget _buildMilestoneCard(String title, String value, String subtitle, Color accentColor) {
+    return Container(
+      padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 8),
+      decoration: BoxDecoration(
+        color: AppColors.cardBg,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: accentColor.withOpacity(0.3), width: 1.5), // Subtiel gekleurde rand
+        boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.02), blurRadius: 4, offset: const Offset(0, 2))],
+      ),
+      child: Column(
+        children: [
+          Text(title, style: const TextStyle(fontSize: 9, color: AppColors.textSecondary, fontWeight: FontWeight.bold, letterSpacing: 0.5)),
+          const SizedBox(height: 6),
+          Text(value, style: TextStyle(fontSize: 24, fontWeight: FontWeight.w900, color: accentColor)),
+          const SizedBox(height: 2),
+          Text(subtitle, style: const TextStyle(fontSize: 11, color: AppColors.textSecondary)),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildActivityRings() {
+    return ProfessionalCard(
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceAround,
+        children: [
+          _buildRing('Stappen', 0.8, AppColors.petrol),
+          _buildRing('Trainen', 0.4, AppColors.success),
+          _buildRing('Staan', 0.9, AppColors.warning),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildRing(String label, double progress, Color color) {
+    return Column(
+      children: [
+        SizedBox(width: 50, height: 50, child: CircularProgressIndicator(value: progress, color: color, backgroundColor: Colors.grey[200], strokeWidth: 6)),
+        const SizedBox(height: 8),
+        Text(label, style: const TextStyle(fontSize: 12, color: AppColors.textSecondary)),
+      ],
+    );
+  }
+
+  Widget _buildStepsChart() {
+    return ProfessionalCard(
+      child: SizedBox(
+        height: 180,
+        child: LineChart(
+          LineChartData(
+            gridData: FlGridData(show: false),
+            titlesData: FlTitlesData(
+              rightTitles: AxisTitles(sideTitles: SideTitles(showTitles: false)), topTitles: AxisTitles(sideTitles: SideTitles(showTitles: false)), leftTitles: AxisTitles(sideTitles: SideTitles(showTitles: false)),
+              bottomTitles: AxisTitles(
+                sideTitles: SideTitles(
+                  showTitles: true,
+                  getTitlesWidget: (value, meta) {
+                    const days = ['Ma', 'Di', 'Wo', 'Do', 'Vr', 'Za', 'Zo'];
+                    if (value.toInt() >= 0 && value.toInt() < days.length) return Padding(padding: const EdgeInsets.only(top: 8.0), child: Text(days[value.toInt()], style: const TextStyle(fontSize: 10, color: AppColors.textSecondary)));
+                    return const Text('');
+                  },
+                ),
+              ),
+            ),
+            borderData: FlBorderData(show: false),
+            lineBarsData: [
+              LineChartBarData(
+                spots: const [FlSpot(0, 3000), FlSpot(1, 4500), FlSpot(2, 6000), FlSpot(3, 5000), FlSpot(4, 8567)],
+                isCurved: true, color: AppColors.petrol, barWidth: 4, isStrokeCapRound: true, belowBarData: BarAreaData(show: true, color: AppColors.petrol.withOpacity(0.1)),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+// --- 6. LOGBOEK SCREEN ---
+class LogboekScreen extends StatefulWidget {
+  const LogboekScreen({Key? key}) : super(key: key);
+
+  @override
+  State<LogboekScreen> createState() => _LogboekScreenState();
+}
+
+class _LogboekScreenState extends State<LogboekScreen> {
+  double _painScore = 3;
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text('Logboek & Metingen')),
+      body: SingleChildScrollView(
+        padding: const EdgeInsets.all(16.0),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text("Dagelijkse Pijnscore (VAS)", style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+            const SizedBox(height: 8),
+            ProfessionalCard(
+              child: Column(
+                children: [
+                  const Text("Hoeveel pijn ervaar je op dit moment?", style: TextStyle(fontWeight: FontWeight.bold)),
+                  const SizedBox(height: 8),
+                  Row(
+                    children: [
+                      const Text("0", style: TextStyle(color: AppColors.success, fontWeight: FontWeight.bold)),
+                      Expanded(
+                        child: Slider(
+                          value: _painScore, min: 0, max: 10, divisions: 10,
+                          activeColor: _painScore > 6 ? Colors.red : AppColors.petrol,
+                          label: _painScore.round().toString(),
+                          onChanged: (val) => setState(() => _painScore = val),
+                        ),
+                      ),
+                      const Text("10", style: TextStyle(color: Colors.red, fontWeight: FontWeight.bold)),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 24),
+            const Text("Pijnverloop deze week", style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+            const SizedBox(height: 8),
+            _buildVasChart(),
+            const SizedBox(height: 24),
+            const Text("Vitale Functies & Gezondheid", style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+            const SizedBox(height: 8),
+            ProfessionalCard(
+              child: Column(
+                children: [
+                  _buildDataField('Bloeddruk', 'bijv. 120/80', Icons.favorite_border),
+                  const SizedBox(height: 12),
+                  _buildDataField('Gewicht (kg)', 'bijv. 75', Icons.monitor_weight_outlined),
+                  const SizedBox(height: 12),
+                  _buildDataField('Rusthartslag (bpm)', 'bijv. 65', Icons.favorite),
+                  const SizedBox(height: 12),
+                  _buildDataField('Slaapritme (uren)', 'bijv. 7.5', Icons.bedtime_outlined),
+                  const SizedBox(height: 16),
+                  ElevatedButton(
+                    onPressed: () => ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Veilig opgeslagen in cloud.'))),
+                    style: ElevatedButton.styleFrom(backgroundColor: AppColors.petrol, foregroundColor: Colors.white, minimumSize: const Size(double.infinity, 50), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10))),
+                    child: const Text("Data Opslaan"),
+                  )
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildDataField(String label, String hint, IconData icon) {
+    return TextField(
+      decoration: InputDecoration(
+        labelText: label, hintText: hint, prefixIcon: Icon(icon, color: AppColors.petrol),
+        border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)), contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 0),
+      ),
+    );
+  }
+
+  Widget _buildVasChart() {
+    return ProfessionalCard(
+      child: SizedBox(
+        height: 150,
+        child: LineChart(
+          LineChartData(
+            gridData: FlGridData(show: true, drawVerticalLine: false),
+            titlesData: FlTitlesData(rightTitles: AxisTitles(sideTitles: SideTitles(showTitles: false)), topTitles: AxisTitles(sideTitles: SideTitles(showTitles: false)), bottomTitles: AxisTitles(sideTitles: SideTitles(showTitles: false))),
+            borderData: FlBorderData(show: false), minY: 0, maxY: 10,
+            lineBarsData: [
+              LineChartBarData(spots: const [FlSpot(0, 6), FlSpot(1, 5), FlSpot(2, 6), FlSpot(3, 4), FlSpot(4, 3)], isCurved: true, color: Colors.redAccent, barWidth: 3, dotData: FlDotData(show: true)),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+// --- 7. OEFENINGEN SCREEN & TIMER ---
+class ExercisesScreen extends StatelessWidget {
+  const ExercisesScreen({Key? key}) : super(key: key);
+
+  @override
+  Widget build(BuildContext context) {
+    return DefaultTabController(
+      length: 2,
+      child: Scaffold(
+        appBar: AppBar(
+          title: const Text('Oefenprogramma'),
+          bottom: const TabBar(labelColor: AppColors.petrol, unselectedLabelColor: Colors.grey, indicatorColor: AppColors.petrol, tabs: [Tab(text: 'Mijn Fysio Programma'), Tab(text: 'Algemeen Bewegen')]),
+        ),
+        body: TabBarView(children: [_buildExerciseList(context, true), _buildExerciseList(context, false)]),
+      ),
+    );
+  }
+
+  Widget _buildExerciseList(BuildContext context, bool isPersonalized) {
+    final list = isPersonalized 
+      ? [Exercise(name: "Knie extensie (Zittend)", sets: 3, reps: 10), Exercise(name: "Bruggetje maken", sets: 2, reps: 15)]
+      : [Exercise(name: "Wandelen", sets: 1, secs: 1800), Exercise(name: "Lichte Yoga", sets: 1, secs: 900)];
+
+    return ListView(
+      padding: const EdgeInsets.all(16.0),
+      children: [
+        Padding(padding: const EdgeInsets.only(bottom: 16.0), child: Text(isPersonalized ? "Klaargezet door jouw therapeut." : "Vrij bewegen om fit te blijven.", style: const TextStyle(color: AppColors.textSecondary))),
+        ...list.map((ex) => _buildVideoExerciseCard(context, ex)).toList(),
+      ],
+    );
+  }
+
+  Widget _buildVideoExerciseCard(BuildContext context, Exercise exercise) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 16.0),
+      child: ProfessionalCard(
+        padding: EdgeInsets.zero,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Stack(
+              alignment: Alignment.center,
+              children: [
+                Container(height: 140, width: double.infinity, decoration: const BoxDecoration(color: Colors.black87, borderRadius: BorderRadius.vertical(top: Radius.circular(16)))),
+                const Icon(Icons.play_circle_fill, color: Colors.white, size: 50),
+              ],
+            ),
+            Padding(
+              padding: const EdgeInsets.all(16.0),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(exercise.name, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+                      const SizedBox(height: 4),
+                      Text('${exercise.sets} sets x ${exercise.reps > 0 ? exercise.reps : exercise.secs}${exercise.reps > 0 ? ' reps' : 's'}', style: const TextStyle(color: AppColors.petrol, fontWeight: FontWeight.w500)),
+                    ],
+                  ),
+                  ElevatedButton(
+                    onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => ExerciseDetail(exercise: exercise))),
+                    style: ElevatedButton.styleFrom(backgroundColor: AppColors.petrol, foregroundColor: Colors.white),
+                    child: const Text("Start"),
+                  )
+                ],
+              ),
+            )
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class ExerciseDetail extends StatefulWidget {
+  final Exercise exercise;
+  const ExerciseDetail({Key? key, required this.exercise}) : super(key: key);
+  @override State<ExerciseDetail> createState() => _ExerciseDetailState();
+}
+
+class _ExerciseDetailState extends State<ExerciseDetail> {
+  int currentSet = 1, timeRemaining = 0; Timer? timer; bool isRunning = false;
+  @override void initState() { super.initState(); timeRemaining = widget.exercise.secs > 0 ? widget.exercise.secs : widget.exercise.reps; }
+  @override void dispose() { timer?.cancel(); super.dispose(); }
+  void _toggleTimer() { setState(() { isRunning = !isRunning; }); if (isRunning) { _startTimer(); } else { timer?.cancel(); } }
+  void _startTimer() { timer = Timer.periodic(const Duration(seconds: 1), (_) { setState(() { timeRemaining--; if (timeRemaining <= 0) _completeSet(); }); }); }
+  void _completeSet() { timer?.cancel(); setState(() { isRunning = false; if (currentSet < widget.exercise.sets) { currentSet++; timeRemaining = widget.exercise.secs > 0 ? widget.exercise.secs : widget.exercise.reps; } else { _showCompletionDialog(); } }); }
+  void _showCompletionDialog() {
+    showDialog(context: context, builder: (context) => AlertDialog(
+      title: const Text('Oefening voltooid!'), content: Text('${widget.exercise.name} is voltooid!'),
+      actions: [TextButton(onPressed: () => Navigator.popUntil(context, (route) => route.isFirst), child: const Text('Terug', style: TextStyle(color: AppColors.petrol)))],
+    ));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: Text(widget.exercise.name)),
+      body: Center(
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Text('${widget.exercise.sets} sets', style: const TextStyle(fontSize: 24, color: AppColors.petrol, fontWeight: FontWeight.bold)),
+            const SizedBox(height: 32),
+            GestureDetector(
+              onTap: _toggleTimer,
+              child: Container(
+                width: 200, height: 200, decoration: BoxDecoration(shape: BoxShape.circle, color: isRunning ? AppColors.success : AppColors.petrol, boxShadow: const [BoxShadow(color: Colors.black12, blurRadius: 15, offset: Offset(0, 8))]),
+                child: Center(
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Text(isRunning ? '$timeRemaining' : 'Start', style: const TextStyle(fontSize: 48, color: Colors.white, fontWeight: FontWeight.bold)),
+                      if (isRunning) Text(widget.exercise.secs > 0 ? 'seconden' : 'herhalingen', style: const TextStyle(color: Colors.white)),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+// --- 8. INFO SCREEN (Heemskerk) ---
+class InfoScreen extends StatelessWidget {
+  const InfoScreen({Key? key}) : super(key: key);
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text('Informatie & Praktijk')),
+      body: ListView(
+        padding: const EdgeInsets.all(16.0),
+        children: [
+          const Text("Jouw Praktijk", style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+          const SizedBox(height: 8),
+          ProfessionalCard(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text('Fysiotherapie Heemskerk Centrum', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: AppColors.petrol)),
+                const SizedBox(height: 8),
+                const Text('Vragen over je programma? Bel de praktijk.'),
+                const SizedBox(height: 12),
+                Row(children: const [Icon(Icons.phone, size: 18, color: AppColors.petrol), SizedBox(width: 8), Text('0251 - 123 456', style: TextStyle(fontWeight: FontWeight.bold))])
+              ],
+            ),
+          ),
+          const SizedBox(height: 24),
+          const Text("Veilige Beweegroutes (Heemskerk)", style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+          const SizedBox(height: 12),
+          ProfessionalCard(
+            padding: EdgeInsets.zero,
+            child: Column(
+              children: const [
+                ListTile(leading: Icon(Icons.nature_people, color: AppColors.success, size: 30), title: Text('Landgoed Marquette', style: TextStyle(fontWeight: FontWeight.bold)), subtitle: Text('2.5 km • Vlakke paden, veel groen.'), trailing: Icon(Icons.arrow_forward_ios, size: 16)),
+                Divider(height: 1),
+                ListTile(leading: Icon(Icons.park, color: AppColors.success, size: 30), title: Text('Rondje Steenwater', style: TextStyle(fontWeight: FontWeight.bold)), subtitle: Text('1.8 km • Veilig wandelpad met bankjes.'), trailing: Icon(Icons.arrow_forward_ios, size: 16)),
+              ],
+            ),
+          )
+        ],
+      ),
+    );
+  }
+}
+
+// --- 9. PROFIEL & WEARABLES SCREEN ---
+class ProfileScreen extends StatefulWidget {
+  const ProfileScreen({Key? key}) : super(key: key);
+  @override State<ProfileScreen> createState() => _ProfileScreenState();
+}
+
+class _ProfileScreenState extends State<ProfileScreen> {
+  bool syncAppleHealth = true;
+  bool syncGoogleFit = false;
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text('Profiel & Instellingen')),
+      body: ListView(
+        padding: const EdgeInsets.all(16.0),
+        children: [
+          const Center(child: CircleAvatar(radius: 50, backgroundColor: AppColors.petrol, child: Icon(Icons.person, size: 50, color: Colors.white))),
+          const SizedBox(height: 16),
+          const Center(child: Text("Mark van Dijk", style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold))),
+          const SizedBox(height: 32),
+          
+          const Text("Wearables & Trackers", style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+          const SizedBox(height: 8),
+          ProfessionalCard(
+            padding: EdgeInsets.zero,
+            child: Column(
+              children: [
+                SwitchListTile(
+                  title: const Text("Koppel met Apple Health"), subtitle: const Text("Automatisch stappen synchroniseren"),
+                  activeColor: AppColors.petrol, value: syncAppleHealth, onChanged: (val) => setState(() => syncAppleHealth = val),
+                  secondary: const Icon(Icons.favorite, color: Colors.red),
+                ),
+                const Divider(height: 1),
+                SwitchListTile(
+                  title: const Text("Koppel met Google Fit"), subtitle: const Text("Automatisch stappen synchroniseren"),
+                  activeColor: AppColors.petrol, value: syncGoogleFit, onChanged: (val) => setState(() => syncGoogleFit = val),
+                  secondary: const Icon(Icons.fitness_center, color: Colors.blue),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 24),
+
+          const Text("Account & Privacy", style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+          const SizedBox(height: 8),
+          ProfessionalCard(
+            padding: EdgeInsets.zero,
+            child: Column(
+              children: [
+                ListTile(leading: const Icon(Icons.privacy_tip_outlined), title: const Text("Privacy & AVG documenten"), trailing: const Icon(Icons.arrow_forward_ios, size: 16), onTap: () {}),
+                const Divider(height: 1),
+                ListTile(
+                  leading: const Icon(Icons.logout, color: Colors.red), title: const Text("Uitloggen", style: TextStyle(color: Colors.red)),
+                  onTap: () => Navigator.pushReplacement(context, MaterialPageRoute(builder: (_) => const LoginScreen())),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
