@@ -2,6 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'dart:async';
 import 'dart:math';
+import 'login_screen.dart';
+import 'weekdoelen_screen.dart';
+import 'chat_screen.dart';
 
 import 'package:intl/date_symbol_data_local.dart';
 
@@ -98,7 +101,7 @@ class AppState {
     CoachMessage(
       sender: 'Fysiotherapeut',
       message:
-          'Goed bezig deze week! Vergeet niet de heupstretch toe te voegen na je squats. Doe dit 3x per dag.',
+          'Goed bezig deze week Vergeet niet de heupstretch toe te voegen na je squats. Doe dit 3x per dag.',
       timestamp: DateTime.now().subtract(const Duration(hours: 2)),
     ),
     CoachMessage(
@@ -147,7 +150,7 @@ class FITFysioApp extends StatelessWidget {
           background: AppColors.background,
         ),
       ),
-      home: const MainScreen(),
+      home: const LoginScreen(),
     );
   }
 }
@@ -167,6 +170,7 @@ class _MainScreenState extends State<MainScreen> {
 
   final List<Widget> _pages = const [
     HomeScreen(),
+    WeekdoelenScreen(),
     ExercisesScreen(),
     InfoScreen(),
     SettingsScreen(),
@@ -194,6 +198,10 @@ class _MainScreenState extends State<MainScreen> {
             BottomNavigationBarItem(
               icon: Icon(Icons.home_rounded),
               label: 'Home',
+            ),
+            BottomNavigationBarItem(
+              icon: Icon(Icons.check_circle_rounded),
+              label: 'Doelen',
             ),
             BottomNavigationBarItem(
               icon: Icon(Icons.fitness_center_rounded),
@@ -257,6 +265,16 @@ class _HomeScreenState extends State<HomeScreen> {
           ],
         ),
         actions: [
+          IconButton(
+            icon: const Icon(
+              Icons.chat_bubble_rounded,
+              color: AppColors.petrol,
+            ),
+            onPressed: () => Navigator.push(
+              context,
+              MaterialPageRoute(builder: (_) => const ChatScreen()),
+            ),
+          ),
           Padding(
             padding: const EdgeInsets.only(right: AppSpacing.medium),
             child: CircleAvatar(
